@@ -3,6 +3,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+
+
 // Import Screens
 import DetailInputProjectScreen from '../screens/DetailInputProjectScreen';
 import FinishedProjectDetailScreen from '../screens/FinishedProjectDetailScreen';
@@ -138,11 +140,14 @@ const AppNavigator: React.FC = () => {
 
   return (
     <Stack.Navigator 
-        screenOptions={{ 
-            headerShown: false,
-            animation: 'slide_from_right', 
-        }}
-        initialRouteName={hasOnboarded ? "Home" : "Welcome"}
+      screenOptions={{
+        headerShown: false,
+        // TAMBAHKAN INI untuk mencegah stack menumpuk
+        gestureEnabled: true,
+        animation: 'slide_from_right',
+      }}
+      // OPTIONAL: Tentukan initial route
+      initialRouteName="Home"
     >
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
         <Stack.Screen name="Home" component={HomeScreen} />

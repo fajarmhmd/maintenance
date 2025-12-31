@@ -1,4 +1,4 @@
-// [file name]: ProjectDashboardScreen.tsx
+// [file name]: ProjectDashboardScreen.tsx - VERSION LENGKAP DIPERBAIKI
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -247,6 +247,18 @@ const ProjectDashboardScreen: React.FC = () => {
   const animatedIndex = useRef(new Animated.Value(0)).current; 
   const autoSlideRef = useRef<NodeJS.Timeout | null>(null); 
 
+  // PERBAIKAN: Handler untuk back button
+  const handleGoBack = () => {
+    // Kembali ke Home tanpa menumpuk stack
+    navigation.navigate('Home');
+  };
+
+  // PERBAIKAN: Handler untuk home button di bottom
+  const handleGoToHome = () => {
+    // Gunakan replace untuk menghindari stack menumpuk
+    navigation.replace('Home');
+  };
+
   // PERBAIKAN: Load transactions ketika project berubah
   useEffect(() => {
     if (projectId) {
@@ -271,50 +283,54 @@ const ProjectDashboardScreen: React.FC = () => {
     useCallback(() => {
       console.log('🎯 ProjectDashboard useFocusEffect - ProjectId:', projectId);
       
-      if (projectId) {
-        // Reload project data dari database
-        const updatedProject = getMockProjectDB().find(p => p.id === projectId);
-        if (updatedProject) {
-          console.log('🔄 ProjectDashboard - Updating project data:', updatedProject.name);
-          setProjectData(updatedProject);
-        }
-        
-        // Reload transactions dengan fallback
-        const projectTransactions = getProjectTransactionsWithFallback(projectId);
-        console.log('🔄 ProjectDashboard focus effect - Transactions loaded:', projectTransactions.length);
-        
-        // Debug log untuk memastikan transaksi terbaca
-        projectTransactions.forEach((t, index) => {
-          console.log(`   📝 Reloaded Transaction ${index}: ${t.type} - ${t.name} - ${t.nominal}`);
-        });
-        
-        setTransactions(projectTransactions);
-        
-        // Handle new transaction from params dengan approach yang lebih robust
-        const newTransaction = (route.params as any)?.newTransaction;
-        if (newTransaction && newTransaction.projectId === projectId) {
-          console.log('🔄 ProjectDashboard - New transaction received:', newTransaction);
-          
-          // Pastikan transaction tersimpan dengan benar
-          const saved = ensureTransactionSaved(projectId, newTransaction);
-          if (saved) {
-            console.log('✅ New transaction saved successfully');
-            
-            // Reload transactions setelah save
-            const updatedTransactions = getProjectTransactionsWithFallback(projectId);
-            setTransactions(updatedTransactions);
-            
-            // Update project data
-            const currentProject = getMockProjectDB().find(p => p.id === projectId);
-            if (currentProject) {
-              setProjectData(currentProject);
-            }
+      const processUpdates = async () => {
+        if (projectId) {
+          // Reload project data dari database
+          const updatedProject = getMockProjectDB().find(p => p.id === projectId);
+          if (updatedProject) {
+            console.log('🔄 ProjectDashboard - Updating project data:', updatedProject.name);
+            setProjectData(updatedProject);
           }
           
-          // Clear the param
-          navigation.setParams({ newTransaction: undefined } as any);
+          // Reload transactions dengan fallback
+          const projectTransactions = getProjectTransactionsWithFallback(projectId);
+          console.log('🔄 ProjectDashboard focus effect - Transactions loaded:', projectTransactions.length);
+          
+          // Debug log untuk memastikan transaksi terbaca
+          projectTransactions.forEach((t, index) => {
+            console.log(`   📝 Reloaded Transaction ${index}: ${t.type} - ${t.name} - ${t.nominal}`);
+          });
+          
+          setTransactions(projectTransactions);
+          
+          // Handle new transaction from params dengan approach yang lebih robust
+          const newTransaction = (route.params as any)?.newTransaction;
+          if (newTransaction && newTransaction.projectId === projectId) {
+            console.log('🔄 ProjectDashboard - New transaction received:', newTransaction);
+            
+            // PERBAIKAN: Tambahkan await di sini
+            const saved = await ensureTransactionSaved(projectId, newTransaction);
+            if (saved) {
+              console.log('✅ New transaction saved successfully');
+              
+              // Reload transactions setelah save
+              const updatedTransactions = getProjectTransactionsWithFallback(projectId);
+              setTransactions(updatedTransactions);
+              
+              // Update project data
+              const currentProject = getMockProjectDB().find(p => p.id === projectId);
+              if (currentProject) {
+                setProjectData(currentProject);
+              }
+            }
+            
+            // Clear the param
+            navigation.setParams({ newTransaction: undefined } as any);
+          }
         }
-      }
+      };
+
+      processUpdates();
       
       return () => {
         console.log('🧹 ProjectDashboard cleanup');
@@ -341,35 +357,26 @@ const ProjectDashboardScreen: React.FC = () => {
     }
   }, [projectId]);
 
-  // PERBAIKAN BESAR: Hitung pemasukan dari nominal project + transaksi pemasukan
-// FIX FINAL: Pemasukan = Nominal proyek (DP) + semua transaksi pemasukan
-// PERBAIKAN BESAR: Hitung pemasukan hanya dari transaksi pemasukan (tanpa nominal project)
-const pemasukan = useMemo(() => {
-  // HAPUS: Tidak ada lagi nominal project sebagai DP
-  // const nominalProject = parseInt(
-  //   String(projectData.nominal ?? "").replace(/[^0-9]/g, "") || "0",
-  //   10
-  // );
+  // PERBAIKAN BESAR: Hitung pemasukan hanya dari transaksi pemasukan (tanpa nominal project)
+  const pemasukan = useMemo(() => {
+    // Semua transaksi pemasukan
+    const pemasukanTransactions = transactions.filter(t => t.type === "pemasukan");
 
-  // Semua transaksi pemasukan
-  const pemasukanTransactions = transactions.filter(t => t.type === "pemasukan");
+    const totalPemasukanTransactions = pemasukanTransactions.reduce((sum, t) => {
+      const nominalValue = parseInt(t.nominal.replace(/[^0-9]/g, "") || "0", 10);
+      return sum + nominalValue;
+    }, 0);
 
-  const totalPemasukanTransactions = pemasukanTransactions.reduce((sum, t) => {
-    const nominalValue = parseInt(t.nominal.replace(/[^0-9]/g, "") || "0", 10);
-    return sum + nominalValue;
-  }, 0);
+    // Hanya dari transaksi pemasukan saja
+    const total = totalPemasukanTransactions;
 
-  // Hanya dari transaksi pemasukan saja
-  const total = totalPemasukanTransactions;
+    console.log("💰 FIXED pemasukan (tanpa DP):", {
+      totalTransaksi: formatRupiah(totalPemasukanTransactions),
+      total: formatRupiah(total),
+    });
 
-  console.log("💰 FIXED pemasukan (tanpa DP):", {
-    totalTransaksi: formatRupiah(totalPemasukanTransactions),
-    total: formatRupiah(total),
-  });
-
-  return total;
-}, [transactions]); // HAPUS: projectData.nominal dari dependencies
-
+    return total;
+  }, [transactions]);
 
   // PERBAIKAN: Hitung pengeluaran hanya dari transaksi pengeluaran
   const pengeluaran = useMemo(() => {
@@ -390,6 +397,7 @@ const pemasukan = useMemo(() => {
     () => parseInt(String(projectData.nilaiKontrak ?? "").replace(/[^0-9]/g, "") || "0", 10),
     [projectData.nilaiKontrak]
   );
+
   // PERBAIKAN: Dashboard data yang benar
   const dashboardData = useMemo(() => ([
   {
@@ -477,31 +485,34 @@ const pemasukan = useMemo(() => {
             status: 'Selesai' as const
           };
   
-          // Update project di database
-          const updateSuccess = updateProjectInDB(projectId, { status: 'Selesai' });
+          // PERBAIKAN: Tambahkan await di sini
+          const updateProject = async () => {
+            const updateSuccess = await updateProjectInDB(projectId, { status: 'Selesai' });
   
-          if (updateSuccess) {
-            setProjectData(updatedProject);
-            
-            Alert.alert(
-              "Berhasil",
-              "Project telah diselesaikan",
-              [{ 
-                text: "OK", 
-                onPress: () => {
-                  // Navigate back to MyProject screen to see the updated status
-                  navigation.navigate('MyProject');
-                }
-              }]
-            );
-          } else {
-            Alert.alert('Error', 'Gagal menyelesaikan project');
-          }
+            if (updateSuccess) {
+              setProjectData(updatedProject);
+              
+              Alert.alert(
+                "Berhasil",
+                "Project telah diselesaikan",
+                [{ 
+                  text: "OK", 
+                  onPress: () => {
+                    // Navigate back to Home
+                    navigation.navigate('Home');
+                  }
+                }]
+              );
+            } else {
+              Alert.alert('Error', 'Gagal menyelesaikan project');
+            }
+          };
+
+          updateProject();
         },
       },
     ]);
   };
-
 
   const handleHapusProject = () => {
     closeMenu();
@@ -515,24 +526,29 @@ const pemasukan = useMemo(() => {
           text: "Hapus", 
           style: "destructive",
           onPress: () => {
-            // Hapus project dari database
-            deleteProjectFromDB(projectId);
-            
-            Alert.alert(
-              "Berhasil",
-              "Project telah dihapus",
-              [{ 
-                text: "OK", 
-                onPress: () => {
-                  navigation.navigate('MyProject');
-                }
-              }]
-            );
+            // PERBAIKAN: Tambahkan await di sini
+            const deleteProject = async () => {
+              await deleteProjectFromDB(projectId);
+              
+              Alert.alert(
+                "Berhasil",
+                "Project telah dihapus",
+                [{ 
+                  text: "OK", 
+                  onPress: () => {
+                    navigation.navigate('Home');
+                  }
+                }]
+              );
+            };
+
+            deleteProject();
           }
         }
       ]
     );
   };
+
   const handleNext = useCallback(() => {
     setCurrentIndex(prevIndex => Math.min(prevIndex + 1, dataLength - 1));
   }, [dataLength]);
@@ -563,14 +579,13 @@ const pemasukan = useMemo(() => {
       }
   }, [navigation, projectId, projectData]);
 
-  // PERBAIKAN: Navigasi ke Laporan dengan data project
-// Di dalam ProjectDashboardScreen.tsx - PERBAIKAN: Navigasi ke Laporan dengan konteks project
-const handleGoToLaporan = useCallback(() => {
-  navigation.navigate("LaporanScreen", { 
-    from: 'project',
-    focusedProject: projectData 
-  });
-}, [navigation, projectData]);
+  // PERBAIKAN: Navigasi ke Laporan dengan konteks project
+  const handleGoToLaporan = useCallback(() => {
+    navigation.navigate("LaporanScreen", { 
+      from: 'project',
+      focusedProject: projectData 
+    });
+  }, [navigation, projectData]);
 
   useEffect(() => {
     Animated.timing(animatedIndex, {
@@ -632,8 +647,9 @@ const handleGoToLaporan = useCallback(() => {
       {/* FIXED HEADER - Tidak ikut scroll */}
       <View style={styles.fixedHeader}>
         <View style={styles.header}>
+          {/* PERBAIKAN: Back button menggunakan handleGoBack */}
           <TouchableOpacity 
-              onPress={() => navigation.goBack()} 
+              onPress={handleGoBack} 
               style={styles.headerBack}
           >
             <Ionicons name="chevron-back" size={24} color="#222" />
@@ -792,11 +808,12 @@ const handleGoToLaporan = useCallback(() => {
       </ScrollView>
 
       {/* Fixed Bottom Button */}
+      {/* PERBAIKAN: Home button menggunakan handleGoToHome */}
       <View style={styles.bottomWrap}>
         <TouchableOpacity
           style={styles.homeButton}
           activeOpacity={0.9}
-          onPress={() => navigation.replace("Home", { updatedProject: projectData })}
+          onPress={handleGoToHome}
         >
           <LinearGradient colors={["#5C3EFF", "#6C56F0"]} style={styles.homeInner}>
             <Ionicons name="home" size={20} color="#fff" />
@@ -811,8 +828,6 @@ const handleGoToLaporan = useCallback(() => {
 export default ProjectDashboardScreen;
 
 /* styles - UPDATE: Tambahkan styles untuk fixed header dan scrollable content */
-// Di bagian bawah ProjectDashboardScreen.tsx, dalam StyleSheet, tambahkan style yang hilang:
-
 const styles = StyleSheet.create({
   screen: { 
     flex: 1, 

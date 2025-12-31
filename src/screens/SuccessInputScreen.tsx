@@ -39,14 +39,12 @@ const SuccessInputScreen: React.FC = () => {
 
   const handleViewReceipt = () => {
     // Navigasi ke DetailInputProjectScreen dengan data proyek
-    navigation.navigate('DetailInputProject' as any, projectParams); 
+    navigation.popToTop()
   };
 
   const handleClose = () => {
     // KEMBALI KE HOME dan bawa data proyek baru
-    navigation.replace('Home' as any, { 
-        newProject: projectParams,
-    }); 
+    navigation.popToTop()
   };
 
   return (

@@ -1,3 +1,4 @@
+// src/screens/DetailInputProjectScreen.tsx - VERSION DIPERBAIKI
 import React, { useMemo } from 'react';
 import {
   View,
@@ -20,7 +21,6 @@ const { width, height } = Dimensions.get('window');
 type ProjectParams = {
   id: string;
   name: string;
-  // nominal: string; // DIHAPUS
   nilaiKontrak?: string;
   keterangan: string;
   status: 'Sedang Berjalan' | 'Selesai';
@@ -32,6 +32,8 @@ type RootStackParamList = {
   SuccessCompletion: Omit<ProjectParams, 'status'>;
   SuccessDeletion: { id: string } | undefined;
   FinishedProjectDetail: ProjectParams;
+  ProjectDashboard: ProjectParams;
+  SaldoKasDashboard: undefined;
 };
 
 type DetailInputProjectRouteProp = RouteProp<RootStackParamList, 'DetailInputProject'>;
@@ -50,7 +52,6 @@ const DetailInputProjectScreen: React.FC = () => {
   const navigation = useNavigation<DetailInputProjectNavigationProp>();
   const route = useRoute<DetailInputProjectRouteProp>();
 
-  // HAPUS: nominal dari destructuring
   const { id, name, keterangan, status, nilaiKontrak } = route.params;
 
   const todayDate = useMemo(() => {
@@ -61,16 +62,24 @@ const DetailInputProjectScreen: React.FC = () => {
     return `${day}/${month}/${year}`;
   }, []);
 
-  // HAPUS: formattedNominal
   const formattedNilaiKontrak = formatRupiah(nilaiKontrak);
 
-  const handleGoBack = () => navigation.goBack();
+  // PERBAIKAN: Back button yang benar
+  const handleGoBack = () => {
+    // Kembali ke Home tanpa menumpuk stack
+    navigation.navigate('Home');
+  };
 
-  // Jika klik Home dari detail, kirim project agar Home yakin menambahkan (sesuai alur Anda)
+  // PERBAIKAN: Home button yang benar
   const handleGoHome = () => {
-    // HAPUS: nominal dari object
+    // Langsung ke Home tanpa menumpuk stack
+    navigation.navigate('Home');
+  };
+
+  // PERBAIKAN: Navigasi ke Project Dashboard
+  const handleGoToDashboard = () => {
     const projectToSend: ProjectParams = { id, name, keterangan, status, nilaiKontrak };
-    navigation.replace('Home' as any, { newProject: projectToSend });
+    navigation.replace('ProjectDashboard', projectToSend);
   };
 
   const handleSelesai = () => {
@@ -84,7 +93,6 @@ const DetailInputProjectScreen: React.FC = () => {
       {
         text: 'Ya',
         onPress: () => {
-          // Build completedProject
           const completedProject: ProjectParams = {
             id,
             name,
@@ -93,10 +101,13 @@ const DetailInputProjectScreen: React.FC = () => {
             nilaiKontrak,
           };
 
-          // Kirim ke SuccessCompletion (existing flow) atau langsung replace Home + stay? 
-          // Menjaga flow asli: navigasi ke SuccessCompletion yang akan mengirim ke Home
-          // HAPUS: nominal dari parameter
-          navigation.navigate('SuccessCompletion' as any, { id, name, keterangan });
+          // Navigate ke SuccessCompletion
+          navigation.navigate('SuccessCompletion' as any, { 
+            id, 
+            name, 
+            keterangan,
+            nilaiKontrak 
+          });
         },
       },
     ]);
@@ -108,7 +119,8 @@ const DetailInputProjectScreen: React.FC = () => {
       {
         text: 'Ya',
         onPress: () => {
-          navigation.replace('Home' as any, { deletedId: id });
+          // Navigate ke Home dengan parameter deletedId
+          navigation.navigate('Home', { deletedId: id });
         },
       },
     ]);
@@ -117,6 +129,7 @@ const DetailInputProjectScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#f5f5f5" />
+      
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
@@ -140,13 +153,6 @@ const DetailInputProjectScreen: React.FC = () => {
               <Text style={styles.detailValue}>{keterangan}</Text>
             </View>
 
-            {/* HAPUS: Row Nominal */}
-            {/* <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Nominal</Text>
-              <Text style={styles.detailValue}>{formattedNominal}</Text>
-            </View> */}
-
-            {/* Tampilkan Nilai Kontrak */}
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Nilai Kontrak</Text>
               <Text style={[styles.detailValue, styles.nilaiKontrakValue]}>{formattedNilaiKontrak}</Text>
@@ -180,6 +186,14 @@ const DetailInputProjectScreen: React.FC = () => {
             </View>
 
             <View style={styles.buttonContainerVertical}>
+              {/* Tombol Dashboard Project */}
+              <TouchableOpacity onPress={handleGoToDashboard} style={styles.dashboardButton}>
+                <LinearGradient colors={['#4CAF50', '#45a049']} style={styles.buttonGradient}>
+                  <Ionicons name="analytics" size={18} color="#fff" />
+                  <Text style={styles.buttonText}>Dashboard Project</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+
               {status !== 'Selesai' ? (
                 <TouchableOpacity onPress={handleSelesai} style={styles.selesaiButton}>
                   <LinearGradient colors={['#7C4DFF', '#5C75F0']} style={styles.buttonGradient}>
@@ -250,9 +264,9 @@ const styles = StyleSheet.create({
   detailLabel: { fontSize: 14, color: '#666' },
   detailValue: { fontSize: 14, fontWeight: '600', color: '#333' },
 
-  nilaiKontrakValue: { color: '#D32F2F', fontWeight: '700' }, // merah untuk nilai kontrak
-  statusSelesai: { color: '#388E3C', fontWeight: '700' }, // hijau
-  statusRunning: { color: '#D32F2F', fontWeight: '700' }, // merah
+  nilaiKontrakValue: { color: '#D32F2F', fontWeight: '700' },
+  statusSelesai: { color: '#388E3C', fontWeight: '700' },
+  statusRunning: { color: '#D32F2F', fontWeight: '700' },
 
   totalLabel: { fontSize: 16, fontWeight: '700', color: '#333' },
   totalValue: { fontSize: 20, fontWeight: '800', color: '#333' },
@@ -260,11 +274,33 @@ const styles = StyleSheet.create({
   cardBottom: { paddingVertical: 18 },
 
   buttonContainerVertical: { marginTop: 14 },
+  dashboardButton: { 
+    marginBottom: 12, 
+    borderRadius: 10, 
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   selesaiButton: { marginBottom: 12, borderRadius: 10, overflow: 'hidden' },
-  selesaiButtonDisabled: { marginBottom: 12, borderRadius: 10, overflow: 'hidden', backgroundColor: '#EEE', paddingVertical: 12, alignItems: 'center' },
+  selesaiButtonDisabled: { 
+    marginBottom: 12, 
+    borderRadius: 10, 
+    overflow: 'hidden', 
+    backgroundColor: '#EEE', 
+    paddingVertical: 12, 
+    alignItems: 'center' 
+  },
   hapusButton: { borderRadius: 10, overflow: 'hidden' },
 
-  buttonGradient: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, alignItems: 'center' },
+  buttonGradient: { 
+    paddingVertical: 12, 
+    paddingHorizontal: 18, 
+    borderRadius: 10, 
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   buttonTextDisabled: { color: '#888', fontSize: 15, fontWeight: '700' },
 
@@ -280,6 +316,15 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
   },
-  homeButtonGradient: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  homeButtonText: { color: '#fff', fontWeight: '700', marginLeft: 8 },
+  homeButtonGradient: { 
+    flex: 1, 
+    flexDirection: 'row', 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  homeButtonText: { 
+    color: '#fff', 
+    fontWeight: '700', 
+    marginLeft: 8 
+  },
 });

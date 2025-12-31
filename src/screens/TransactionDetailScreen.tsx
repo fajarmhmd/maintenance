@@ -1,6 +1,6 @@
 // src/screens/TransactionDetailScreen.tsx
 import React, { useRef } from 'react';
-import { // <-- Tambahkan useRef
+import {
   View,
   Text,
   StyleSheet,
@@ -14,8 +14,18 @@ import { // <-- Tambahkan useRef
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { captureRef } from 'react-native-view-shot'; // <-- IMPOR DIPERBAIKI
-import * as Sharing from 'expo-sharing'; // <-- IMPOR DIPERBAIKI
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+
+// PERBAIKAN: Import fungsi untuk menghapus transaksi
+import { 
+  removeTransactionFromProject,
+  recalculateMasterSaldo,
+  updateMasterSaldo,
+  decreaseMasterSaldo,
+  getMockProjectDB,
+  updateProjectInDB
+} from './HomeScreen';
 
 const { width } = Dimensions.get('window');
 
@@ -34,6 +44,9 @@ type RouteParams = {
   type: 'pemasukan' | 'pengeluaran';
   transactions: TransactionType[];
   projectName: string;
+  // PERBAIKAN: Tambahkan projectId untuk mendukung penghapusan
+  projectId?: string;
+  isMasterSaldo?: boolean;
 };
 
 const formatRupiah = (amount: string) => {
@@ -124,6 +137,121 @@ const TransactionDetailScreen: React.FC = () => {
         'Gagal membagikan struk. Silakan coba lagi. (Pastikan telah memberikan izin penyimpanan)',
         [{ text: 'OK' }]
       );
+    }
+  };
+
+  // PERBAIKAN: Fungsi untuk menghapus transaksi
+  const handleDeleteTransaction = () => {
+    if (params.transactions.length === 0) {
+      Alert.alert("Error", "Tidak ada transaksi untuk dihapus.");
+      return;
+    }
+
+    const transaction = params.transactions[0]; // Ambil transaksi pertama (untuk single transaction)
+    const transactionName = transaction.name;
+    const transactionAmount = formatRupiah(transaction.nominal);
+    const transactionType = transaction.type === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran';
+
+    Alert.alert(
+      "Hapus Transaksi",
+      `Apakah Anda yakin ingin menghapus transaksi "${transactionName}" sebesar Rp ${transactionAmount}?`,
+      [
+        {
+          text: "Batal",
+          style: "cancel"
+        },
+        {
+          text: "Hapus",
+          style: "destructive",
+          onPress: () => confirmDeleteTransaction()
+        }
+      ]
+    );
+  };
+
+  // PERBAIKAN: Fungsi konfirmasi penghapusan
+  const confirmDeleteTransaction = () => {
+    if (params.transactions.length === 0) return;
+
+    const transaction = params.transactions[0];
+    const projectId = params.projectId || transaction.projectId;
+    const isMasterSaldo = params.isMasterSaldo || transaction.projectId === 'master-saldo';
+    const nominalValue = parseInt(transaction.nominal.replace(/[^0-9]/g, '') || '0', 10);
+
+    console.log('🗑️ Deleting transaction:', {
+      transactionId: transaction.id,
+      projectId: projectId,
+      nominalValue: nominalValue,
+      type: transaction.type,
+      isMasterSaldo: isMasterSaldo
+    });
+
+    try {
+      // Hapus transaksi dari project
+      const success = removeTransactionFromProject(projectId, transaction.id);
+      
+      if (success) {
+        console.log('✅ Transaction deleted successfully');
+        
+        // PERBAIKAN: Handle reversal untuk master saldo
+        if (isMasterSaldo) {
+          console.log('💰 Reversing master saldo for deleted transaction');
+          
+          if (transaction.type === 'pemasukan') {
+            // Jika pemasukan dihapus, kembalikan master saldo (tambah)
+            updateMasterSaldo(nominalValue);
+          } else {
+            // Jika pengeluaran dihapus, master saldo tetap (tidak ada perubahan)
+            console.log('💰 Pengeluaran deleted - Master saldo remains unchanged');
+          }
+          
+          // Recalculate master saldo untuk memastikan konsistensi
+          recalculateMasterSaldo();
+        } else {
+          // PERBAIKAN: Handle reversal untuk project biasa
+          if (transaction.type === 'pengeluaran') {
+            // Kurangi pengeluaran project
+            const currentProject = getMockProjectDB().find(p => p.id === projectId);
+            if (currentProject) {
+              const currentPengeluaran = parseInt(String(currentProject.pengeluaran ?? '0').replace(/[^0-9]/g, '') || '0', 10);
+              const newPengeluaran = Math.max(0, currentPengeluaran - nominalValue);
+              
+              updateProjectInDB(projectId, {
+                pengeluaran: String(newPengeluaran)
+              });
+              
+              console.log('📊 Project pengeluaran updated after deletion:', {
+                from: currentPengeluaran,
+                to: newPengeluaran
+              });
+            }
+          }
+        }
+
+        // Tampilkan pesan sukses
+        Alert.alert(
+          "Berhasil",
+          "Transaksi berhasil dihapus",
+          [
+            {
+              text: "OK",
+              onPress: () => {
+                // Navigasi kembali ke halaman sebelumnya berdasarkan jenis transaksi
+                if (isMasterSaldo) {
+                  navigation.replace('SaldoKasDashboard');
+                } else {
+                  navigation.replace('Home');
+                }
+              }
+            }
+          ]
+        );
+      } else {
+        throw new Error("Failed to delete transaction");
+      }
+    } catch (error) {
+      console.error('❌ Error deleting transaction:', error);
+      Alert.alert("Error", "Gagal menghapus transaksi. Silakan coba lagi.");
     }
   };
 
@@ -302,23 +430,35 @@ const TransactionDetailScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Action Buttons - Hanya Share */}
+        {/* PERBAIKAN: Action Buttons - Tambah tombol hapus di samping share */}
         <View style={styles.actionButtons}>
-          <TouchableOpacity 
-            style={styles.downloadButton}
-            activeOpacity={0.8}
-            onPress={handleDownload} // <-- Memanggil fungsi yang sudah diubah
-          >
-            <Ionicons name="share-outline" size={20} color="#FFF" />
-            <Text style={styles.downloadButtonText}>Share Struk (Image)</Text>
-          </TouchableOpacity>
+          <View style={styles.buttonRow}>
+            <TouchableOpacity 
+              style={styles.deleteButton}
+              activeOpacity={0.8}
+              onPress={handleDeleteTransaction}
+            >
+              <Ionicons name="trash-outline" size={20} color="#FFF" />
+              <Text style={styles.deleteButtonText}>Hapus</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={styles.downloadButton}
+              activeOpacity={0.8}
+              onPress={handleDownload}
+            >
+              <Ionicons name="share-outline" size={20} color="#FFF" />
+              <Text style={styles.downloadButtonText}>Share Struk</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Info untuk user */}
         <View style={styles.infoBox}>
           <Ionicons name="information-circle" size={20} color="#5C3EFF" />
           <Text style={styles.infoText}>
-            Tekan "Share Struk" untuk membagikan struk transaksi sebagai gambar (PNG) melalui WhatsApp, Email, atau aplikasi lainnya
+            • "Hapus" untuk menghapus transaksi ini dari sistem{'\n'}
+            • "Share Struk" untuk membagikan struk sebagai gambar (PNG) melalui WhatsApp, Email, atau aplikasi lainnya
           </Text>
         </View>
       </ScrollView>
@@ -654,11 +794,37 @@ const styles = StyleSheet.create({
     color: '#999',
     marginBottom: 2,
   },
+  // PERBAIKAN: Styles untuk action buttons dengan layout baru
   actionButtons: {
     paddingHorizontal: 20,
     marginBottom: 16,
   },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  deleteButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E74C3C',
+    paddingVertical: 16,
+    borderRadius: 12,
+    gap: 10,
+    shadowColor: '#E74C3C',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  deleteButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFF',
+  },
   downloadButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

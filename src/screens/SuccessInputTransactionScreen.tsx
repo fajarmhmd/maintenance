@@ -1,4 +1,4 @@
-// [file name]: SuccessInputTransactionScreen.tsx
+// [file name]: SuccessInputTransactionScreen.tsx - VERSION LENGKAP DIPERBAIKI
 import React, { useEffect, useRef } from 'react';
 import {
   View,
@@ -71,63 +71,67 @@ const SuccessInputTransactionScreen: React.FC = () => {
       transactionId: params.newTransaction?.id
     });
 
-    // PERBAIKAN: Pastikan transaction tersimpan dengan benar sebelum melakukan apapun
-    if (params.newTransaction) {
-      const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
-      console.log('💾 Ensuring transaction saved for project:', projectId);
-      
-      const saved = ensureTransactionSaved(projectId, params.newTransaction);
-      if (saved) {
-        console.log('✅ Transaction successfully saved in useEffect');
-      } else {
-        console.log('❌ Failed to save transaction in useEffect');
+    const processTransaction = async () => {
+      // PERBAIKAN: Pastikan transaction tersimpan dengan benar sebelum melakukan apapun
+      if (params.newTransaction) {
+        const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
+        console.log('💾 Ensuring transaction saved for project:', projectId);
+        
+        const saved = await ensureTransactionSaved(projectId, params.newTransaction);
+        if (saved) {
+          console.log('✅ Transaction successfully saved in useEffect');
+        } else {
+          console.log('❌ Failed to save transaction in useEffect');
+        }
       }
-    }
 
-    // PERBAIKAN: Handle master saldo dengan prevention double processing
-    if (params.isMasterSaldo && params.nominalValue) {
-      const currentSaldo = getMasterSaldo();
-      const expectedSaldo = params.masterSaldoUpdate;
-      
-      console.log('💰 SuccessScreen - Saldo Check:', {
-        currentSaldo,
-        expectedSaldo,
-        nominalValue: params.nominalValue,
-        type: params.type
+      // PERBAIKAN: Handle master saldo dengan prevention double processing
+      if (params.isMasterSaldo && params.nominalValue) {
+        const currentSaldo = getMasterSaldo();
+        const expectedSaldo = params.masterSaldoUpdate;
+        
+        console.log('💰 SuccessScreen - Saldo Check:', {
+          currentSaldo,
+          expectedSaldo,
+          nominalValue: params.nominalValue,
+          type: params.type
+        });
+
+        // PERBAIKAN: Gunakan nilai yang sudah dikirim dari InputScreen sebagai source of truth
+        if (params.masterSaldoUpdate !== undefined && params.masterSaldoUpdate !== currentSaldo) {
+          console.log('💰 SuccessScreen - Syncing master saldo with params:', {
+            from: currentSaldo,
+            to: params.masterSaldoUpdate
+          });
+          
+          // Sync master saldo dengan nilai dari params
+          if (params.masterSaldoUpdate > currentSaldo) {
+            const difference = params.masterSaldoUpdate - currentSaldo;
+            await updateMasterSaldo(difference);
+          } else if (params.masterSaldoUpdate < currentSaldo) {
+            const difference = currentSaldo - params.masterSaldoUpdate;
+            await decreaseMasterSaldo(difference);
+          }
+          console.log('💰 SuccessScreen - Master saldo synced:', getMasterSaldo());
+        } else {
+          console.log('💰 SuccessScreen - Master saldo already in sync, no update needed');
+        }
+      }
+
+      // PERBAIKAN: Debug log untuk memastikan tidak ada double processing
+      console.log('✅ SuccessScreen - Transaction processing completed:', {
+        transactionId: params.newTransaction?.id,
+        type: params.type,
+        amount: params.amount,
+        finalSaldo: getMasterSaldo(),
+        isMasterSaldo: params.isMasterSaldo
       });
 
-      // PERBAIKAN: Gunakan nilai yang sudah dikirim dari InputScreen sebagai source of truth
-      if (params.masterSaldoUpdate !== undefined && params.masterSaldoUpdate !== currentSaldo) {
-        console.log('💰 SuccessScreen - Syncing master saldo with params:', {
-          from: currentSaldo,
-          to: params.masterSaldoUpdate
-        });
-        
-        // Sync master saldo dengan nilai dari params
-        if (params.masterSaldoUpdate > currentSaldo) {
-          const difference = params.masterSaldoUpdate - currentSaldo;
-          updateMasterSaldo(difference);
-        } else if (params.masterSaldoUpdate < currentSaldo) {
-          const difference = currentSaldo - params.masterSaldoUpdate;
-          decreaseMasterSaldo(difference);
-        }
-        console.log('💰 SuccessScreen - Master saldo synced:', getMasterSaldo());
-      } else {
-        console.log('💰 SuccessScreen - Master saldo already in sync, no update needed');
-      }
-    }
+      // Debug semua data untuk memastikan konsistensi
+      debugAllData();
+    };
 
-    // PERBAIKAN: Debug log untuk memastikan tidak ada double processing
-    console.log('✅ SuccessScreen - Transaction processing completed:', {
-      transactionId: params.newTransaction?.id,
-      type: params.type,
-      amount: params.amount,
-      finalSaldo: getMasterSaldo(),
-      isMasterSaldo: params.isMasterSaldo
-    });
-
-    // Debug semua data untuk memastikan konsistensi
-    debugAllData();
+    processTransaction();
 
     // Animation sequence
     Animated.parallel([
@@ -188,100 +192,120 @@ const SuccessInputTransactionScreen: React.FC = () => {
     }
   };
 
-  // PERBAIKAN LENGKAP: handleClose dengan data persistence yang robust
-// PERBAIKAN LENGKAP: handleClose dengan data persistence yang robust
-const handleClose = () => {
-  console.log('🎯 SuccessScreen handleClose - Ensuring data persistence before navigation');
-  console.log('📊 Closing with params:', {
-    transactionId: params.newTransaction?.id,
-    type: params.type,
-    amount: params.amount,
-    isMasterSaldo: params.isMasterSaldo,
-    projectId: params.projectId
-  });
+  // PERBAIKAN LENGKAP: handleClose dengan navigasi yang benar
+  const handleClose = () => {
+    console.log('🎯 SuccessScreen handleClose - Ensuring data persistence before navigation');
+    console.log('📊 Closing with params:', {
+      transactionId: params.newTransaction?.id,
+      type: params.type,
+      amount: params.amount,
+      isMasterSaldo: params.isMasterSaldo,
+      projectId: params.projectId
+    });
 
-  // PERBAIKAN: Final check dan pastikan semua data tersimpan dengan benar
-  if (params.newTransaction) {
-    const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
-    console.log('💾 Final transaction save check for project:', projectId);
-    
-    const saved = ensureTransactionSaved(projectId, params.newTransaction);
-    console.log('💾 Final transaction save status:', saved);
-    
-    if (!saved) {
-      console.warn('⚠️ Transaction might not be saved properly, but proceeding...');
-    }
-  }
-
-  // PERBAIKAN: Final master saldo sync
-  let finalMasterSaldoUpdate = getMasterSaldo();
-  if (params.masterSaldoUpdate !== undefined && params.isMasterSaldo) {
-    console.log('💰 Final master saldo sync check');
-    if (params.masterSaldoUpdate !== finalMasterSaldoUpdate) {
-      console.log('🔄 Syncing master saldo to match params:', {
-        current: finalMasterSaldoUpdate,
-        target: params.masterSaldoUpdate
-      });
-      
-      // Sync ke nilai yang diharapkan
-      if (params.masterSaldoUpdate > finalMasterSaldoUpdate) {
-        const difference = params.masterSaldoUpdate - finalMasterSaldoUpdate;
-        updateMasterSaldo(difference);
-      } else if (params.masterSaldoUpdate < finalMasterSaldoUpdate) {
-        const difference = finalMasterSaldoUpdate - params.masterSaldoUpdate;
-        decreaseMasterSaldo(difference);
+    const processClose = async () => {
+      // PERBAIKAN: Final check dan pastikan semua data tersimpan dengan benar
+      if (params.newTransaction) {
+        const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
+        console.log('💾 Final transaction save check for project:', projectId);
+        
+        const saved = await ensureTransactionSaved(projectId, params.newTransaction);
+        console.log('💾 Final transaction save status:', saved);
+        
+        if (!saved) {
+          console.warn('⚠️ Transaction might not be saved properly, but proceeding...');
+        }
       }
-      finalMasterSaldoUpdate = getMasterSaldo();
-      console.log('💰 Final master saldo after sync:', finalMasterSaldoUpdate);
-    }
-  }
 
-  // PERBAIKAN: Debug final state sebelum navigasi
-  console.log('🔍 Final state before navigation:');
-  debugAllData();
+      // PERBAIKAN: Final master saldo sync
+      let finalMasterSaldoUpdate = getMasterSaldo();
+      if (params.masterSaldoUpdate !== undefined && params.isMasterSaldo) {
+        console.log('💰 Final master saldo sync check');
+        if (params.masterSaldoUpdate !== finalMasterSaldoUpdate) {
+          console.log('🔄 Syncing master saldo to match params:', {
+            current: finalMasterSaldoUpdate,
+            target: params.masterSaldoUpdate
+          });
+          
+          // Sync ke nilai yang diharapkan
+          if (params.masterSaldoUpdate > finalMasterSaldoUpdate) {
+            const difference = params.masterSaldoUpdate - finalMasterSaldoUpdate;
+            await updateMasterSaldo(difference);
+          } else if (params.masterSaldoUpdate < finalMasterSaldoUpdate) {
+            const difference = finalMasterSaldoUpdate - params.masterSaldoUpdate;
+            await decreaseMasterSaldo(difference);
+          }
+          finalMasterSaldoUpdate = getMasterSaldo();
+          console.log('💰 Final master saldo after sync:', finalMasterSaldoUpdate);
+        }
+      }
 
-  // PERBAIKAN: Navigate dengan approach yang lebih robust
-  console.log('🚀 Navigating from SuccessScreen...');
-  
-  if (params.isMasterSaldo) {
-    console.log('📍 Navigating to SaldoKasDashboard with master saldo update');
-    // PERBAIKAN: Ganti dari 'Home' menjadi 'SaldoKasDashboard'
-    navigation.replace('SaldoKasDashboard', { 
-      masterSaldoUpdate: finalMasterSaldoUpdate,
-      newTransaction: params.newTransaction
-    });
-  } else if (params.project) {
-    console.log('📍 Navigating to ProjectDashboard with updated project');
-    navigation.replace('ProjectDashboard', {
-      ...params.project,
-      newTransaction: params.newTransaction
-    });
-  } else {
-    console.log('📍 Navigating to Home with new transaction');
-    navigation.replace('Home', { 
-      newTransaction: params.newTransaction
-    });
-  }
+      // PERBAIKAN: Debug final state sebelum navigasi
+      console.log('🔍 Final state before navigation:');
+      debugAllData();
 
-  console.log('✅ SuccessScreen - Navigation initiated successfully');
-};
+      // PERBAIKAN: Gunakan navigasi yang tepat berdasarkan context
+      if (params.isMasterSaldo) {
+        console.log('📍 Navigating to SaldoKasDashboard');
+        // Untuk transaksi saldo kas, kembali ke SaldoKasDashboard
+        navigation.navigate('SaldoKasDashboard');
+      } else if (params.project) {
+        console.log('📍 Navigating to ProjectDashboard');
+        // Untuk transaksi project, kembali ke ProjectDashboard
+        navigation.navigate('ProjectDashboard', params.project);
+      } else {
+        console.log('📍 Navigating to Home');
+        // Default kembali ke Home
+        navigation.navigate('Home');
+      }
+    };
 
-  // PERBAIKAN: Tambah handler untuk ke Home langsung (alternative close)
-// PERBAIKAN: Tambah handler untuk ke Home langsung (alternative close)
+    processClose();
+  };
+
+  // PERBAIKAN: handleGoToHome dengan navigasi yang benar
   const handleGoToHome = () => {
     console.log('🏠 Go to Home pressed');
     
-    // Pastikan data tersimpan sebelum ke Home
-    if (params.newTransaction) {
-      const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
-      ensureTransactionSaved(projectId, params.newTransaction);
-    }
+    const processHomeNavigation = async () => {
+      // Pastikan data tersimpan sebelum ke Home
+      if (params.newTransaction) {
+        const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
+        await ensureTransactionSaved(projectId, params.newTransaction);
+      }
+      
+      // PERBAIKAN: SELALU navigasi ke Home (Dashboard Utama)
+      console.log('📍 Navigating to Home');
+      navigation.navigate('Home');
+    };
+
+    processHomeNavigation();
+  };
+
+  // PERBAIKAN: Tambahkan handler untuk ke dashboard yang sesuai
+  const handleGoToDashboard = () => {
+    console.log('📊 Go to Dashboard pressed');
     
-    // PERBAIKAN: SELALU navigasi ke Home (Dashboard Utama) terlepas dari jenis transaksi
-    navigation.replace('Home', { 
-      newTransaction: params.newTransaction,
-      masterSaldoUpdate: params.isMasterSaldo ? getMasterSaldo() : undefined
-    });
+    const processDashboardNavigation = async () => {
+      // Pastikan data tersimpan
+      if (params.newTransaction) {
+        const projectId = params.isMasterSaldo ? 'master-saldo' : params.projectId;
+        await ensureTransactionSaved(projectId, params.newTransaction);
+      }
+
+      if (params.isMasterSaldo) {
+        console.log('📍 Navigating to SaldoKasDashboard');
+        navigation.navigate('SaldoKasDashboard');
+      } else if (params.project) {
+        console.log('📍 Navigating to ProjectDashboard');
+        navigation.navigate('ProjectDashboard', params.project);
+      } else {
+        console.log('📍 Navigating to Home');
+        navigation.navigate('Home');
+      }
+    };
+
+    processDashboardNavigation();
   };
 
   const getTypeColor = () => {
@@ -512,7 +536,7 @@ const handleClose = () => {
         </View>
       </ScrollView>
 
-      {/* PERBAIKAN: Action Buttons - Fixed at bottom dengan lebih banyak opsi */}
+      {/* PERBAIKAN: Action Buttons - Fixed at bottom dengan navigasi yang diperbaiki */}
       <Animated.View 
         style={[
           styles.buttonContainer,
@@ -531,6 +555,7 @@ const handleClose = () => {
           <Text style={styles.receiptButtonText}>Lihat Receipt</Text>
         </TouchableOpacity>
 
+        {/* PERBAIKAN: Update closeButtonsRow dengan handler yang baru */}
         <View style={styles.closeButtonsRow}>
           <TouchableOpacity 
             style={styles.homeButton}
@@ -550,7 +575,7 @@ const handleClose = () => {
 
           <TouchableOpacity 
             style={styles.closeButton}
-            onPress={handleClose}
+            onPress={handleGoToDashboard}
             activeOpacity={0.8}
           >
             <LinearGradient

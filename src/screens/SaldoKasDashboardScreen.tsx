@@ -1,4 +1,4 @@
-// [file name]: SaldoKasDashboardScreen.tsx
+// [file name]: SaldoKasDashboardScreen.tsx - VERSION LENGKAP DIPERBAIKI
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -220,6 +220,18 @@ const SaldoKasDashboardScreen: React.FC = () => {
   const animatedIndex = useRef(new Animated.Value(0)).current;
   const autoSlideRef = useRef<NodeJS.Timeout | null>(null);
 
+  // PERBAIKAN: Handler untuk back button
+  const handleGoBack = () => {
+    // Kembali ke Home tanpa menumpuk stack
+    navigation.navigate('Home');
+  };
+
+  // PERBAIKAN: Handler untuk home button di bottom
+  const handleGoToHome = () => {
+    // Gunakan replace untuk menghindari stack menumpuk
+    navigation.replace('Home');
+  };
+
   // PERBAIKAN BESAR: Fungsi untuk menghitung totals dengan logika yang benar
   const calculateTotals = useCallback(() => {
     const masterTransactions = getProjectTransactionsWithFallback('master-saldo');
@@ -291,16 +303,6 @@ const SaldoKasDashboardScreen: React.FC = () => {
       colors: totals.totalSaldoKas < 0 ? ["#FF5252", "#D32F2F"] as [ColorValue, ColorValue] : ["#4ae3e3", "#114860"] as [ColorValue, ColorValue],
       iconName: "wallet",
     },
-    // {
-    //   key: "masterSaldo",
-    //   label: "Master Saldo",
-    //   sub: "Dana Cadangan",
-    //   amount: totals.masterSaldo < 0 
-    //     ? `-${formatRupiah(Math.abs(totals.masterSaldo))}` 
-    //     : formatRupiah(totals.masterSaldo),
-    //   colors: totals.masterSaldo < 0 ? ["#FF9800", "#F57C00"] as [ColorValue, ColorValue] : ["#37474F", "#263238"] as [ColorValue, ColorValue],
-    //   iconName: "business",
-    // },
   ]), [totals]);
 
   const dataLength = dashboardData.length;
@@ -352,26 +354,30 @@ const SaldoKasDashboardScreen: React.FC = () => {
     useCallback(() => {
       console.log('🎯 SaldoKasDashboard useFocusEffect - Reloading data');
       
-      // Reload data utama
-      loadMasterSaldoTransactions();
+      const processUpdates = async () => {
+        // Reload data utama
+        loadMasterSaldoTransactions();
 
-      // Handle new transaction from params
-      const newTransaction = route.params?.newTransaction;
-      if (newTransaction && (newTransaction.projectId === 'master-saldo' || newTransaction.projectName === "Master Saldo Kas")) {
-        console.log('🔄 SaldoKasDashboard - New transaction received:', newTransaction);
-        
-        // Pastikan transaction tersimpan dengan benar
-        const saved = ensureTransactionSaved('master-saldo', newTransaction);
-        if (saved) {
-          console.log('✅ New master transaction saved successfully');
+        // Handle new transaction from params
+        const newTransaction = route.params?.newTransaction;
+        if (newTransaction && (newTransaction.projectId === 'master-saldo' || newTransaction.projectName === "Master Saldo Kas")) {
+          console.log('🔄 SaldoKasDashboard - New transaction received:', newTransaction);
           
-          // Reload data setelah save
-          loadMasterSaldoTransactions();
+          // PERBAIKAN: Tambahkan await di sini
+          const saved = await ensureTransactionSaved('master-saldo', newTransaction);
+          if (saved) {
+            console.log('✅ New master transaction saved successfully');
+            
+            // Reload data setelah save
+            loadMasterSaldoTransactions();
+          }
+          
+          // Clear the param
+          navigation.setParams({ newTransaction: undefined });
         }
-        
-        // Clear the param
-        navigation.setParams({ newTransaction: undefined });
-      }
+      };
+
+      processUpdates();
       
       return () => {
         console.log('🧹 SaldoKasDashboard cleanup');
@@ -471,8 +477,9 @@ const SaldoKasDashboardScreen: React.FC = () => {
       {/* FIXED HEADER - Tidak ikut scroll */}
       <View style={styles.fixedHeader}>
         <View style={styles.header}>
+          {/* PERBAIKAN: Back button menggunakan handleGoBack */}
           <TouchableOpacity 
-              onPress={() => navigation.goBack()} 
+              onPress={handleGoBack} 
               style={styles.headerBack}
           >
             <Ionicons name="chevron-back" size={24} color="#222" />
@@ -615,11 +622,12 @@ const SaldoKasDashboardScreen: React.FC = () => {
       </ScrollView>
 
       {/* Fixed Bottom Button */}
+      {/* PERBAIKAN: Home button menggunakan handleGoToHome */}
       <View style={styles.bottomWrap}>
         <TouchableOpacity
           style={styles.homeButton}
           activeOpacity={0.9}
-          onPress={() => navigation.replace("Home")}
+          onPress={handleGoToHome}
         >
           <LinearGradient colors={["#5C3EFF", "#6C56F0"]} style={styles.homeInner}>
             <Ionicons name="home" size={20} color="#fff" />

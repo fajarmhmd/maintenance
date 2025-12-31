@@ -59,7 +59,7 @@ const InputProjectScreen: React.FC = () => {
   const navigation = useNavigation<InputProjectScreenNavigationProp>(); 
 
   const handleGoBack = () => {
-    navigation.goBack();
+    navigation.navigate('Home');
   };
 
   const handleGoHome = () => {
